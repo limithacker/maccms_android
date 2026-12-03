@@ -48,7 +48,7 @@ import com.biubiu.vodcms.ui.settings.SettingsScreen
 import com.biubiu.vodcms.ui.settings.SourceListScreen
 
 private sealed interface Route {
-    data class Search(val keyword: String) : Route
+    data class Search(val keyword: String, val requestId: Long) : Route
     data class Detail(val sourceId: String, val vodId: String) : Route
     data class OfflineDetail(val sourceId: String, val vodId: String, val epIndex: Int) : Route
 }
@@ -109,7 +109,9 @@ fun MainNavigation(openSources: Boolean = false) {
                         when (tab) {
                             AppTab.Home -> HomeScreen(
                                 onOpenSources = { showSources = true },
-                                onSearch = { keyword -> push(Route.Search(keyword)) },
+                                onSearch = { keyword ->
+                                    push(Route.Search(keyword, System.nanoTime()))
+                                },
                                 onOpenDetail = { sourceId, vodId ->
                                     push(Route.Detail(sourceId, vodId))
                                 },
@@ -140,6 +142,7 @@ fun MainNavigation(openSources: Boolean = false) {
             }
             is Route.Search -> SearchScreen(
                 initialKeyword = route.keyword,
+                requestId = route.requestId,
                 onBack = pop,
                 onOpenDetail = { sourceId, vodId -> push(Route.Detail(sourceId, vodId)) },
             )

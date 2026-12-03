@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,16 +54,20 @@ import com.biubiu.vodcms.ui.components.AppToast
 @Composable
 fun SearchScreen(
     initialKeyword: String,
+    requestId: Long,
     onBack: () -> Unit,
     onOpenDetail: (sourceId: String, vodId: String) -> Unit,
 ) {
     val app = LocalContext.current.applicationContext as App
-    val viewModel: SearchViewModel = viewModel { SearchViewModel(app, initialKeyword) }
+    val viewModel: SearchViewModel = viewModel { SearchViewModel(app) }
+    LaunchedEffect(requestId) {
+        viewModel.start(initialKeyword, requestId)
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val doc by app.sources.doc.collectAsStateWithLifecycle()
     val activeSourceId = doc?.activeId.orEmpty()
 
-    var query by rememberSaveable { mutableStateOf(initialKeyword) }
+    var query by rememberSaveable(initialKeyword) { mutableStateOf(initialKeyword) }
 
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Row(
@@ -94,8 +99,11 @@ fun SearchScreen(
                 state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 state.items.isEmpty() -> Message("未找到相关内容")
                 else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    val resultSourceId = state.sourceId ?: activeSourceId
                     items(state.items, key = { it.id }) { item ->
-                        SearchRow(item) { onOpenDetail(activeSourceId, item.id) }
+                        SearchRow(item, state.sourceTitle.orEmpty()) {
+                            onOpenDetail(resultSourceId, item.id)
+                        }
                     }
                 }
             }
@@ -104,7 +112,7 @@ fun SearchScreen(
 }
 
 @Composable
-private fun SearchRow(item: VodItem, onClick: () -> Unit) {
+private fun SearchRow(item: VodItem, sourceName: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -123,8 +131,18 @@ private fun SearchRow(item: VodItem, onClick: () -> Unit) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (item.remarks.isNotBlank()) {
+            if (sourceName.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
+                Text(
+                    sourceName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (item.remarks.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
                 Text(
                     item.remarks,
                     style = MaterialTheme.typography.bodySmall,
