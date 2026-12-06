@@ -85,6 +85,28 @@ class DetailViewModel(
         }
     }
 
+    /**
+     * 复用的 ViewModel 再次进入详情时，重新读取历史进度。
+     * 不重新请求详情，只同步 currentIndex / startPosMs / history。
+     */
+    fun refreshHistory() {
+        val s = _state.value
+        val source = s.source ?: return
+        val detail = s.detail ?: return
+        if (s.episodes.isEmpty()) return
+        viewModelScope.launch {
+            val history = app.library.historyOf(source.id, detail.id) ?: return@launch
+            val index = s.episodes.indexOfFirst { it.index == history.epIndex }
+                .takeIf { it >= 0 } ?: s.currentIndex
+            if (index == s.currentIndex && history.posMs == s.startPosMs && history == s.history) {
+                return@launch
+            }
+            _state.update {
+                it.copy(currentIndex = index, startPosMs = history.posMs, history = history)
+            }
+        }
+    }
+
     fun selectEpisode(index: Int, resetPosition: Boolean = true) {
         val s = _state.value
         val episode = s.episodes.getOrNull(index) ?: return

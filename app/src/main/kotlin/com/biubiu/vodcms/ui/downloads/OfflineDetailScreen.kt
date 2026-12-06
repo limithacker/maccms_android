@@ -157,6 +157,8 @@ fun OfflineDetailScreen(
                 onToggleFullscreen = { fullscreen = !fullscreen },
                 onBack = onBack,
                 onEnded = { if (index + 1 < episodes.size) index += 1 },
+                hasNext = index + 1 < episodes.size,
+                onNext = { if (index + 1 < episodes.size) index += 1 },
                 onProgress = { _, _ -> },
                 modifier = Modifier.fillMaxSize(),
             )

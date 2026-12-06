@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biubiu.vodcms.App
+import com.biubiu.vodcms.BuildConfig
 import com.biubiu.vodcms.ui.components.AppToast
 import com.biubiu.vodcms.ui.components.CompactDecimalInput
 import kotlinx.coroutines.launch
@@ -175,7 +176,7 @@ fun SettingsScreen(onSources: () -> Unit) {
         ) {
             Text("关于", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Text(
-                "影视聚合 v1.0",
+                "影视聚合 v${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
@@ -62,6 +63,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.biubiu.vodcms.data.model.Settings
+import com.biubiu.vodcms.ui.components.AppToast
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.abs
@@ -77,6 +79,8 @@ fun PlayerArea(
     onToggleFullscreen: () -> Unit,
     onBack: () -> Unit,
     onEnded: () -> Unit,
+    hasNext: Boolean,
+    onNext: () -> Unit,
     onProgress: (positionMs: Long, durationMs: Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -286,6 +290,8 @@ fun PlayerArea(
                 duration = duration,
                 onBack = { if (fullscreen) onToggleFullscreen() else onBack() },
                 onToggleFullscreen = onToggleFullscreen,
+                hasNext = hasNext,
+                onNext = onNext,
                 onSeek = { target -> position = target; player.seekTo(target) },
             )
         }
@@ -346,6 +352,8 @@ private fun PlayerOverlay(
     duration: Long,
     onBack: () -> Unit,
     onToggleFullscreen: () -> Unit,
+    hasNext: Boolean,
+    onNext: () -> Unit,
     onSeek: (Long) -> Unit,
 ) {
     var preview by remember { mutableLongStateOf(-1L) }
@@ -412,6 +420,20 @@ private fun PlayerOverlay(
             Spacer(Modifier.weight(1f))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = { if (playing) player.pause() else player.play() },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    PlayPauseGlyph(playing = playing, color = Color.White, glyphSize = 18.dp)
+                }
+                IconButton(
+                    onClick = {
+                        if (hasNext) onNext() else AppToast.show("已经是最后一集")
+                    },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    NextGlyph(color = Color.White)
+                }
                 Text(
                     formatTime(if (preview >= 0) preview else position),
                     color = Color.White,
@@ -511,8 +533,8 @@ private fun VideoProgressBar(
 }
 
 @Composable
-private fun PlayPauseGlyph(playing: Boolean, color: Color) {
-    Canvas(modifier = Modifier.size(30.dp)) {
+private fun PlayPauseGlyph(playing: Boolean, color: Color, glyphSize: Dp = 30.dp) {
+    Canvas(modifier = Modifier.size(glyphSize)) {
         if (playing) {
             val barWidth = size.width * 0.22f
             val gap = size.width * 0.16f
@@ -527,6 +549,24 @@ private fun PlayPauseGlyph(playing: Boolean, color: Color) {
             }
             drawPath(path, color)
         }
+    }
+}
+
+@Composable
+private fun NextGlyph(color: Color) {
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val triangle = Path().apply {
+            moveTo(size.width * 0.08f, 0f)
+            lineTo(size.width * 0.08f, size.height)
+            lineTo(size.width * 0.68f, size.height / 2f)
+            close()
+        }
+        drawPath(triangle, color)
+        drawRect(
+            color = color,
+            topLeft = Offset(size.width * 0.76f, 0f),
+            size = Size(size.width * 0.18f, size.height),
+        )
     }
 }
 

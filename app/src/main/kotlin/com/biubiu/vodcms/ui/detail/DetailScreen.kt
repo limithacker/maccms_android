@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -113,6 +114,7 @@ fun DetailScreen(
     }
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     var showAllEpisodes by remember { mutableStateOf(false) }
+    val episodeGridState = rememberLazyGridState()
     var showImage by remember { mutableStateOf(false) }
     var confirmUnfavorite by remember { mutableStateOf(false) }
     var lastPosition by remember { mutableLongStateOf(0L) }
@@ -120,6 +122,23 @@ fun DetailScreen(
     var confirmCancelDownload by remember { mutableStateOf(false) }
     var showMobileDataConfirm by remember { mutableStateOf(false) }
     var pendingDownload by remember { mutableStateOf<DownloadMeta?>(null) }
+
+    // 详情 ViewModel 是 Activity 级复用的：再次进入时重新同步历史进度
+    LaunchedEffect(state.loading, state.detail?.id) {
+        if (!state.loading && state.detail != null) {
+            viewModel.refreshHistory()
+        }
+    }
+    LaunchedEffect(state.startPosMs) {
+        if (lastPosition <= 0L && state.startPosMs > 0L) {
+            lastPosition = state.startPosMs
+        }
+    }
+    LaunchedEffect(showAllEpisodes, state.currentIndex) {
+        if (showAllEpisodes) {
+            episodeGridState.scrollToItem(state.currentIndex)
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -219,6 +238,8 @@ fun DetailScreen(
                             onToggleFullscreen = { fullscreen = !fullscreen },
                             onBack = onBack,
                             onEnded = viewModel::nextEpisode,
+                            hasNext = state.currentIndex + 1 < state.episodes.size,
+                            onNext = viewModel::nextEpisode,
                             onProgress = { p, d ->
                                 lastPosition = p
                                 lastDuration = d
@@ -315,6 +336,7 @@ fun DetailScreen(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                     LazyVerticalGrid(
+                        state = episodeGridState,
                         columns = GridCells.Fixed(5),
                         contentPadding = PaddingValues(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -580,7 +602,13 @@ private fun EpisodeSection(
                 Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "全部选集")
             }
         }
-        val visible = episodes.take(12)
+        val windowSize = 12
+        val start = if (episodes.size <= windowSize) {
+            0
+        } else {
+            (currentIndex - (windowSize - 1) / 2).coerceIn(0, episodes.size - windowSize)
+        }
+        val visible = episodes.drop(start).take(windowSize)
         visible.chunked(6).forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
