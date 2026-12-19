@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +63,9 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.biubiu.vodcms.data.model.Settings
 import com.biubiu.vodcms.ui.components.AppToast
 import kotlinx.coroutines.delay
@@ -96,6 +100,20 @@ fun PlayerArea(
     var errorText by remember { mutableStateOf<String?>(null) }
     var speedBoosted by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
+    var pausedByBackground by rememberSaveable { mutableStateOf(false) }
+
+    // 应用退到后台（Home/切应用/锁屏/息屏）时暂停，回到前台不自动恢复
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, player) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                pausedByBackground = true
+                player.pause()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(url, startPosMs) {
         errorText = null
@@ -103,13 +121,14 @@ fun PlayerArea(
         player.setMediaItem(MediaItem.fromUri(url))
         player.prepare()
         player.seekTo(startPosMs.coerceAtLeast(0))
-        player.playWhenReady = true
+        player.playWhenReady = !pausedByBackground
     }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
+                if (isPlaying) pausedByBackground = false
                 if (!isPlaying && player.currentPosition > 0) {
                     currentOnProgress(player.currentPosition, player.duration)
                 }

@@ -24,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,12 +47,26 @@ import com.biubiu.vodcms.ui.library.HistoryScreen
 import com.biubiu.vodcms.ui.search.SearchScreen
 import com.biubiu.vodcms.ui.settings.SettingsScreen
 import com.biubiu.vodcms.ui.settings.SourceListScreen
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
+@Serializable
 private sealed interface Route {
+    @Serializable
     data class Search(val keyword: String, val requestId: Long) : Route
+    @Serializable
     data class Detail(val sourceId: String, val vodId: String) : Route
+    @Serializable
     data class OfflineDetail(val sourceId: String, val vodId: String, val epIndex: Int) : Route
 }
+
+private val routeJson = Json { ignoreUnknownKeys = true }
+private val routeListSaver = listSaver<List<Route>, String>(
+    save = { list -> list.map { routeJson.encodeToString(Route.serializer(), it) } },
+    restore = { list -> list.mapNotNull {
+        runCatching { routeJson.decodeFromString(Route.serializer(), it) }.getOrNull()
+    } },
+)
 
 private enum class AppTab(val label: String, val icon: ImageVector) {
     Home("主页", Icons.Filled.Home),
@@ -69,7 +84,9 @@ fun MainNavigation(openSources: Boolean = false) {
     var tab by rememberSaveable { mutableStateOf(AppTab.Home) }
     var showSources by rememberSaveable { mutableStateOf(openSources) }
     var prompted by rememberSaveable { mutableStateOf(false) }
-    var stack by remember { mutableStateOf<List<Route>>(emptyList()) }
+    var stack by rememberSaveable(stateSaver = routeListSaver) {
+        mutableStateOf<List<Route>>(emptyList())
+    }
     val homeGridState = rememberLazyGridState()
 
     val push: (Route) -> Unit = { stack = stack + it }
